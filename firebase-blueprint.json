@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user account profile isolated under the authenticated user's private document path.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google Sign-In.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "SavedActionPlan": {
+      "title": "SavedActionPlan",
+      "description": "A user-saved emergency rescue action plan generated in Simulation or Real-World mode.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique plan identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the plan owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["simulation", "realworld"],
+          "description": "Operating mode in which the plan was generated."
+        },
+        "emergencyType": {
+          "type": "string",
+          "description": "Emergency category label.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "location": {
+          "type": "string",
+          "description": "Target location label.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["LOW RISK", "MEDIUM RISK", "HIGH RISK", "CRITICAL", "LIVE OBSERVATION"],
+          "description": "Assigned danger assessment level."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise situation overview.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "steps": {
+          "type": "array",
+          "description": "Bounded list of sequential rescue action steps (1 to 12 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the plan was saved."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "mode",
+        "emergencyType",
+        "location",
+        "riskLevel",
+        "summary",
+        "steps",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private PII-isolated profile document owned strictly by userId."
+    },
+    "/users/{userId}/savedPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SavedActionPlan" },
+      "description": "Private saved emergency rescue action plans owned strictly by userId."
+    }
+  }
+}

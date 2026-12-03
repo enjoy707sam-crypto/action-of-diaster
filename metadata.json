@@ -1,0 +1,6 @@
+{
+  "name": "SITUATION AI",
+  "description": "Emergency Scenario Simulator and Real-World Situational Safety Intelligence powered by Gemini AI.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

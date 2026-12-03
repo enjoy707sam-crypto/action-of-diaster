@@ -1,0 +1,157 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: deny all access unless explicitly permitted
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedPlan(data, userId, planId) {
+      return data is map
+        && data.keys().hasAll([
+          'id',
+          'ownerId',
+          'mode',
+          'emergencyType',
+          'location',
+          'riskLevel',
+          'summary',
+          'steps',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'mode',
+          'emergencyType',
+          'location',
+          'riskLevel',
+          'summary',
+          'steps',
+          'createdAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == planId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.mode is string
+        && (data.mode == 'simulation' || data.mode == 'realworld')
+        && data.emergencyType is string
+        && data.emergencyType.size() >= 1
+        && data.emergencyType.size() <= 100
+        && data.location is string
+        && data.location.size() >= 1
+        && data.location.size() <= 200
+        && data.riskLevel is string
+        && (
+          data.riskLevel == 'LOW RISK' ||
+          data.riskLevel == 'MEDIUM RISK' ||
+          data.riskLevel == 'HIGH RISK' ||
+          data.riskLevel == 'CRITICAL' ||
+          data.riskLevel == 'LIVE OBSERVATION'
+        )
+        && data.summary is string
+        && data.summary.size() >= 1
+        && data.summary.size() <= 2000
+        && data.steps is list
+        && data.steps.size() >= 1
+        && data.steps.size() <= 12
+        && data.steps[0] is map
+        && data.steps[0].keys().hasAll(['stepNumber', 'title', 'action', 'priority'])
+        && data.steps[0].keys().hasOnly(['stepNumber', 'title', 'action', 'priority'])
+        && data.steps[0].stepNumber is int
+        && data.steps[0].title is string
+        && data.steps[0].title.size() <= 200
+        && data.steps[0].action is string
+        && data.steps[0].action.size() <= 1000
+        && data.steps[0].priority is string
+        && data.steps[0].priority.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    // Connection check document (read-only probe)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // PII-isolated private user profile
+    match /users/{userId}/private/profile {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    // User's private saved emergency rescue action plans
+    match /users/{userId}/savedPlans/{planId} {
+      allow get: if isValidId(userId) && isValidId(planId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(planId)
+        && isVerifiedOwner(userId)
+        && isValidSavedPlan(incoming(), userId, planId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId)
+        && isValidId(planId)
+        && isVerifiedOwner(userId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
